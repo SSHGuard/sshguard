@@ -31,7 +31,7 @@
 
 #include "address.h"
 #include "attack.h"
-#include "blocklist.h"
+#include "block_manager.h"
 #include "sandbox.h"
 #include "simclist.h"
 #include "sshguard_blacklist.h"
@@ -210,7 +210,8 @@ static void report_address(attack_t attack) {
     purge_limbo_stale();
 
     /* address already blocked? (can happen for 100 reasons) */
-    if (block_store_contains(&attack.address)) {
+    if (block_store_contains(&attack.address) ||
+        blacklist_contains(&attack.address) > 0) {
         sshguard_log(LOG_DEBUG, "%s has already been blocked.",
                 attack.address.value);
         return;
