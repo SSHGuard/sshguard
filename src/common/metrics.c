@@ -14,7 +14,7 @@ static bool metrics_do_write = false;
 
 const static int metrics_interval = 60; // seconds
 
-void sigalrm_handler(int sig) {
+void sigalrm_handler(__attribute__((unused)) int sig) {
     metrics_do_write = true;
 }
 

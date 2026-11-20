@@ -56,7 +56,7 @@ FILE *hosts_file;
 #define MAX_TEMPFILE_NAMELEN        60
 static char tempflname[MAX_TEMPFILE_NAMELEN] = "";
 
-size_t addr_service_meter(const void *el) { return sizeof(addr_service_t); }
+size_t addr_service_meter(__attribute__((unused)) const void *el) { return sizeof(addr_service_t); }
 int addr_service_comparator(const void *a, const void *b) {
     addr_service_t *A = (addr_service_t *)a;
     addr_service_t *B = (addr_service_t *)b;
