@@ -41,11 +41,6 @@
 #define HOSTS_SSHGUARD_PREFIX "###sshguard###\n"
 #define HOSTS_SSHGUARD_SUFFIX "###sshguard###\n"
 
-typedef struct {
-    char addr[ADDRLEN];
-    int addrkind;
-} addr_service_t;
-
 int hosts_updatelist();
 int hosts_clearsshguardblocks(void);
 
@@ -56,11 +51,11 @@ FILE *hosts_file;
 #define MAX_TEMPFILE_NAMELEN        60
 static char tempflname[MAX_TEMPFILE_NAMELEN] = "";
 
-size_t addr_service_meter(__attribute__((unused)) const void *el) { return sizeof(addr_service_t); }
+size_t addr_service_meter(__attribute__((unused)) const void *el) { return sizeof(sshg_address_t); }
 int addr_service_comparator(const void *a, const void *b) {
-    addr_service_t *A = (addr_service_t *)a;
-    addr_service_t *B = (addr_service_t *)b;
-    return !((strcmp(A->addr, B->addr) == 0) && (A->addrkind == B->addrkind));
+    sshg_address_t *A = (sshg_address_t *)a;
+    sshg_address_t *B = (sshg_address_t *)b;
+    return !((strcmp(A->value, B->value) == 0) && (A->kind == B->kind));
 }
 
 static FILE *make_temporary_conffile(void) {
@@ -143,10 +138,10 @@ int fw_fin() {
 }
 
 int fw_block(const attack_t *attack) {
-    addr_service_t ads;
+    sshg_address_t ads;
 
-    strcpy(ads.addr, attack->address.value);
-    ads.addrkind = attack->address.kind;
+    strcpy(ads.value, attack->address.value);
+    ads.kind = attack->address.kind;
     list_append(&hosts_blockedaddrs, &ads);
 
     return hosts_updatelist();
@@ -203,20 +198,20 @@ int hosts_updatelist() {
     }
 
     if (list_size(& hosts_blockedaddrs) > 0) {
-        addr_service_t *curr;
+        sshg_address_t *curr;
 
         fprintf(tmp, "ALL :");
         for (unsigned int cnt = 0; cnt < list_size(&hosts_blockedaddrs); cnt++) {
-            curr = (addr_service_t *)list_get_at(&hosts_blockedaddrs, cnt);
+            curr = (sshg_address_t *)list_get_at(&hosts_blockedaddrs, cnt);
 
             /* block lines differ depending on IP Version */
-            switch (curr->addrkind) {
+            switch (curr->kind) {
                 case ADDRKIND_IPv4:
-                    fprintf(tmp, " %s", curr->addr);
+                    fprintf(tmp, " %s", curr->value);
                     break;
 
                 case ADDRKIND_IPv6:
-                    fprintf(tmp, " [%s]", curr->addr);
+                    fprintf(tmp, " [%s]", curr->value);
                     break;
             }
 
