@@ -30,9 +30,8 @@
 #include "fw.h"
 #include "simclist.h"
 
-#ifndef HOSTSFILE_PATH
-#   define HOSTSFILE_PATH     "/etc/hosts.allow"
-#endif
+char* HOSTSFILE_PATH = "/etc/hosts.allow";
+
 #define HOSTS_MAXCMDLEN       1024
 
 /* hosts_access limits line length. How many addresses per line to use? */
@@ -95,7 +94,9 @@ int fw_init() {
         return FWALL_ERR;
     }
 
-    hosts_clearsshguardblocks();
+    if (hosts_clearsshguardblocks() != FWALL_OK) {
+        return FWALL_ERR;
+    }
 
     /* place sshguard block delimiters (header/footer) into HOSTSFILE_PATH */
     deny = fopen(HOSTSFILE_PATH, "r+");
@@ -330,6 +331,12 @@ static bool fill_attack(sshg_address_t *address, const char *addr, const char *t
 }
 
 void backend_main(const char *name) {
+    // Allow runtime setting or testing without root
+    char* hosts_file = getenv("SSHGUARD_HOSTS_FILE");
+    if (hosts_file != NULL) {
+        HOSTSFILE_PATH = hosts_file;
+    }
+
     if (fw_init() != FWALL_OK) {
         fprintf(stderr, "%s: Could not initialize firewall\n", name);
         exit(69);
