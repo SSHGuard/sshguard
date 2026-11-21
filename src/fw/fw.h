@@ -38,12 +38,12 @@ int fw_fin(void);
 /**
  * Block an address associated with an attack.
  */
-int fw_block(const attack_t *attack);
+int fw_block(const sshg_address_t *attack);
 
 /**
  * Release an address associated with an attack.
  */
-int fw_release(const attack_t *attack);
+int fw_release(const sshg_address_t *attack);
 
 /**
  * Release all blocked addresses.

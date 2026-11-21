@@ -137,20 +137,15 @@ int fw_fin() {
     return FWALL_OK;
 }
 
-int fw_block(const attack_t *attack) {
-    sshg_address_t ads;
-
-    strcpy(ads.value, attack->address.value);
-    ads.kind = attack->address.kind;
-    list_append(&hosts_blockedaddrs, &ads);
-
+int fw_block(const sshg_address_t *attack) {
+    list_append(&hosts_blockedaddrs, attack);
     return hosts_updatelist();
 }
 
-int fw_release(const attack_t *attack) {
+int fw_release(const sshg_address_t *attack) {
     int pos;
 
-    if ((pos = list_locate(&hosts_blockedaddrs, attack->address.value)) < 0) {
+    if ((pos = list_locate(&hosts_blockedaddrs, attack->value)) < 0) {
         return FWALL_ERR;
     }
 
@@ -319,7 +314,7 @@ int hosts_clearsshguardblocks(void) {
     return FWALL_OK;
 }
 
-static bool fill_attack(attack_t *attack, const char *addr, const char *type) {
+static bool fill_attack(sshg_address_t *address, const char *addr, const char *type) {
     if (addr == NULL || type == NULL) {
         return false;
     }
@@ -329,10 +324,8 @@ static bool fill_attack(attack_t *attack, const char *addr, const char *type) {
         return false;
     }
 
-    static sshg_address_t address;
-    strncpy(address.value, addr, ADDRLEN);
-    address.kind = addrtype;
-    attack->address = address;
+    strncpy(address->value, addr, ADDRLEN);
+    address->kind = addrtype;
     return true;
 }
 
@@ -350,14 +343,14 @@ void backend_main(const char *name) {
         char *address = strtok(NULL, sep);
         char *type = strtok(NULL, sep);
         if (strcmp(cmd, "block") == 0) {
-            attack_t attack;
+            sshg_address_t attack;
             if (!fill_attack(&attack, address, type)) {
                 fprintf(stderr, "%s: Invalid arguments to block\n", name);
                 exit(65);
             }
             fw_block(&attack);
         } else if (strcmp(cmd, "release") == 0) {
-            attack_t attack;
+            sshg_address_t attack;
             if (!fill_attack(&attack, address, type)) {
                 fprintf(stderr, "%s: Invalid arguments to release\n", name);
                 exit(65);
