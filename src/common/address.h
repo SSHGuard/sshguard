@@ -48,4 +48,5 @@
 typedef struct {
     char value[ADDRLEN];             /* address of offender */
     int kind;                   /* type of address addr */
+    int prefix;                 /* number of address bits in the prefix, e.g. /32 */
 } sshg_address_t;

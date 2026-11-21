@@ -18,11 +18,13 @@
  * SSHGuard. See http://www.sshguard.net
  */
 
+#include <arpa/inet.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -54,7 +56,7 @@ size_t addr_service_meter(__attribute__((unused)) const void *el) { return sizeo
 int addr_service_comparator(const void *a, const void *b) {
     sshg_address_t *A = (sshg_address_t *)a;
     sshg_address_t *B = (sshg_address_t *)b;
-    return !((strcmp(A->value, B->value) == 0) && (A->kind == B->kind));
+    return !((strcmp(A->value, B->value) == 0) && (A->kind == B->kind) && (A->prefix == B->prefix));
 }
 
 static FILE *make_temporary_conffile(void) {
@@ -204,10 +206,20 @@ int hosts_updatelist() {
             switch (curr->kind) {
                 case ADDRKIND_IPv4:
                     fprintf(tmp, " %s", curr->value);
+                    if (curr->prefix != 32) {
+                        struct in_addr mask;
+                        char maskbuf[INET_ADDRSTRLEN];
+                        mask.s_addr = htonl(curr->prefix == 0 ? 0 : 0xffffffffU << (32 - curr->prefix));
+                        inet_ntop(AF_INET, &mask, maskbuf, sizeof(maskbuf));
+                        fprintf(tmp, "/%s", maskbuf);
+                    }
                     break;
 
                 case ADDRKIND_IPv6:
                     fprintf(tmp, " [%s]", curr->value);
+                    if (curr->prefix != 128) {
+                        fprintf(tmp, "/%u", curr->prefix);
+                    }
                     break;
             }
 
@@ -315,7 +327,7 @@ int hosts_clearsshguardblocks(void) {
     return FWALL_OK;
 }
 
-static bool fill_attack(sshg_address_t *address, const char *addr, const char *type) {
+static bool fill_attack(sshg_address_t *address, const char *addr, const char *type, const char *prefix) {
     if (addr == NULL || type == NULL) {
         return false;
     }
@@ -325,8 +337,19 @@ static bool fill_attack(sshg_address_t *address, const char *addr, const char *t
         return false;
     }
 
+    int pprefix = strtoll(prefix, NULL, 10);
+    if (prefix < 0)
+        return false;
+
+    if (addrtype == 4 && pprefix > 32)
+        return false;
+
+    if (addrtype == 6 && pprefix > 128)
+        return false;
+
     strncpy(address->value, addr, ADDRLEN);
     address->kind = addrtype;
+    address->prefix = pprefix;
     return true;
 }
 
@@ -349,16 +372,17 @@ void backend_main(const char *name) {
         char *cmd = strtok(buf, sep);
         char *address = strtok(NULL, sep);
         char *type = strtok(NULL, sep);
+        char *prefix = strtok(NULL, sep);
         if (strcmp(cmd, "block") == 0) {
             sshg_address_t attack;
-            if (!fill_attack(&attack, address, type)) {
+            if (!fill_attack(&attack, address, type, prefix)) {
                 fprintf(stderr, "%s: Invalid arguments to block\n", name);
                 exit(65);
             }
             fw_block(&attack);
         } else if (strcmp(cmd, "release") == 0) {
             sshg_address_t attack;
-            if (!fill_attack(&attack, address, type)) {
+            if (!fill_attack(&attack, address, type, prefix)) {
                 fprintf(stderr, "%s: Invalid arguments to release\n", name);
                 exit(65);
             }
